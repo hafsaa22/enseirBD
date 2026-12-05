@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import db
 import stats
 
-TABLE = "data/posts.jsonl"
+TABLE = os.path.join(os.environ.get("DATA_DIR", "data"), "posts.jsonl")
 
 
 def clean(attributes):
