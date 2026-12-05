@@ -1,3 +1,5 @@
+import pytest
+
 import db
 import stats
 
@@ -12,6 +14,14 @@ def test_create_generates_id(tmp_path):
     table = str(tmp_path / "posts.jsonl")
     _id = db.create(table, {"Title": "sans id"})
     assert db.read(table, _id)["Title"] == "sans id"
+
+
+def test_create_rejects_duplicate_id(tmp_path):
+    table = str(tmp_path / "posts.jsonl")
+    db.create(table, {"_id": 1, "Title": "premier"})
+    with pytest.raises(ValueError, match="_id déjà présent"):
+        db.create(table, {"_id": 1, "Title": "doublon"})
+    assert db.read(table, 1)["Title"] == "premier"
 
 
 def test_read_missing(tmp_path):

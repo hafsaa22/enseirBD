@@ -15,6 +15,11 @@ def create(table, doc):
     """Ajoute un document en fin de fichier et renvoie son _id."""
     doc = dict(doc)
     doc.setdefault("_id", uuid.uuid4().hex)
+    if os.path.exists(table):
+        with open(table, encoding="utf-8") as f:
+            for line in f:
+                if json.loads(line)["_id"] == doc["_id"]:
+                    raise ValueError(f"_id déjà présent : {doc['_id']}")
     with open(table, "a", encoding="utf-8") as f:
         f.write(json.dumps(doc, ensure_ascii=False) + "\n")
     return doc["_id"]
