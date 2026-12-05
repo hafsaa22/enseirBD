@@ -50,6 +50,8 @@ def main(source):
                 root.clear()
 
         os.replace(temporary_table, TABLE)
+        # La table a été réécrite sans passer par db.create : on remet les index à jour.
+        db.rebuild_indexes(TABLE)
     except Exception:
         if os.path.exists(temporary_table):
             os.remove(temporary_table)
