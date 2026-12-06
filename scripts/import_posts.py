@@ -1,7 +1,4 @@
-"""Importe les posts Stack Exchange (Posts.xml) dans data/posts.jsonl.
-
-Usage : python load_data.py data/movies-stackexchange/Posts.xml
-"""
+"""Importe Posts.xml dans DATA_DIR/posts.jsonl."""
 
 import json
 import os
@@ -9,8 +6,7 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-import db
-import stats
+from minidb import indexes, metrics, partitions, storage
 
 TABLE = os.path.join(os.environ.get("DATA_DIR", "data"), "posts.jsonl")
 
@@ -48,15 +44,18 @@ def main(source):
                 count += 1
                 last_id = doc["_id"]
                 root.clear()
+            output.flush()
+            os.fsync(output.fileno())
 
         os.replace(temporary_table, TABLE)
+        indexes.sync_directory(TABLE)
         # La table a été réécrite sans passer par db.create : on remet à jour
         # les partitions éventuelles et les index associés.
-        info = db.partition_info(TABLE)
+        info = partitions.partition_info(TABLE)
         if info:
-            db.partition_table(TABLE, info["count"], replace=True)
+            partitions.partition_table(TABLE, info["count"], replace=True, source=TABLE)
         else:
-            db.rebuild_indexes(TABLE)
+            storage.rebuild_indexes(TABLE)
     except Exception:
         if os.path.exists(temporary_table):
             os.remove(temporary_table)
@@ -65,12 +64,12 @@ def main(source):
     print(f"{count} documents écrits dans {TABLE} ({os.path.getsize(TABLE)} octets)")
     if last_id is not None:
         start = time.perf_counter()
-        db.read(TABLE, last_id)
+        storage.read(TABLE, last_id)
         elapsed = time.perf_counter() - start
-        print(f"read({last_id}) : {stats.report()} en {elapsed * 1000:.1f} ms")
+        print(f"read({last_id}) : {metrics.report()} en {elapsed * 1000:.1f} ms")
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage : python load_data.py <chemin/vers/Posts.xml>")
+        sys.exit("usage : python -m scripts.import_posts <chemin/vers/Posts.xml>")
     main(sys.argv[1])

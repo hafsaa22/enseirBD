@@ -1,8 +1,8 @@
 import json
 
-import db
-import load_data
-import stats
+from minidb import storage
+from scripts import import_posts
+from minidb import metrics
 
 
 def test_import_xml_and_measure_read(tmp_path, monkeypatch):
@@ -14,12 +14,12 @@ def test_import_xml_and_measure_read(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     table = tmp_path / "posts.jsonl"
-    monkeypatch.setattr(load_data, "TABLE", str(table))
+    monkeypatch.setattr(import_posts, "TABLE", str(table))
 
-    load_data.main(str(source))
+    import_posts.main(str(source))
 
     lines = table.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2
     assert json.loads(lines[0])["Title"] == "Un & deux"
-    assert db.read(str(table), 2)["Score"] == -3
-    assert stats.report()["lines_read"] == 2
+    assert storage.read(str(table), 2)["Score"] == -3
+    assert metrics.report()["lines_read"] == 2

@@ -5,3 +5,9 @@ data.zip
 2026-11-24_tp_projet.pdf
 __MACOSX/
 .DS_Store
+.venv/
+*.egg-info/
+.coverage
+build/
+dist/
+*.zip

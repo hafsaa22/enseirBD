@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from api import app
+from minidb.api import app
 
 
 @pytest.fixture
@@ -48,3 +48,33 @@ def test_find_and_index(client):
     r = client.get("/posts/find", params={"field": "OwnerUserId", "value": 3}).json()
     assert len(r["docs"]) == 5
     assert r["stats"]["lines_read"] == 5
+
+
+def test_numeric_string_id_and_typed_find(client):
+    assert client.post("/posts/docs", json={"_id": 42, "v": "integer"}).status_code == 201
+    assert client.post("/posts/docs", json={"_id": "42", "v": "string"}).status_code == 201
+    assert client.get("/posts/docs/42").json()["v"] == "integer"
+    assert client.get("/posts/docs/42?id_type=string").json()["v"] == "string"
+    assert client.patch("/posts/docs/42?id_type=string", json={"v": "changed"}).status_code == 200
+    assert client.post("/posts/indexes/_id").status_code == 201
+    result = client.get("/posts/find", params={"field": "_id", "value": "42",
+                                                "value_type": "string"}).json()
+    assert [doc["v"] for doc in result["docs"]] == ["changed"]
+    assert client.delete("/posts/docs/42?id_type=string").status_code == 200
+    assert client.get("/posts/docs/42?id_type=string").status_code == 404
+    assert client.get("/posts/docs/42").status_code == 200
+    assert client.post("/posts/docs", json={"_id": True}).status_code == 400
+    assert client.get("/posts/docs/42?id_type=unknown").status_code == 400
+
+
+def test_optional_single_writer_mode(client, monkeypatch):
+    monkeypatch.setenv("WRITE_NODE", "node1")
+    monkeypatch.setenv("NODE_NAME", "node2")
+    assert client.post("/posts/docs", json={"_id": 1}).status_code == 503
+    assert client.patch("/posts/docs/1", json={"v": 2}).status_code == 503
+    assert client.delete("/posts/docs/1").status_code == 503
+
+    monkeypatch.setenv("NODE_NAME", "node1")
+    assert client.post("/posts/docs", json={"_id": 1}).status_code == 201
+    monkeypatch.setenv("NODE_NAME", "node2")
+    assert client.get("/posts/docs/1").status_code == 200

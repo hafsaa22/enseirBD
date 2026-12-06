@@ -5,3 +5,7 @@ __MACOSX/
 __pycache__/
 .pytest_cache/
 tests/
+benchmarks/
+.github/
+README.md
+*.zip

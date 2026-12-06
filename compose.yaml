@@ -5,6 +5,8 @@ services:
       - "8001:8000"
     environment:
       DATA_DIR: /data
+      NODE_NAME: node1
+      WRITE_NODE: node1
       PEERS: http://node2:8000,http://node3:8000
     volumes:
       - node1_data:/data
@@ -15,6 +17,8 @@ services:
       - "8002:8000"
     environment:
       DATA_DIR: /data
+      NODE_NAME: node2
+      WRITE_NODE: node1
       PEERS: http://node1:8000,http://node3:8000
     volumes:
       - node2_data:/data
@@ -25,6 +29,8 @@ services:
       - "8003:8000"
     environment:
       DATA_DIR: /data
+      NODE_NAME: node3
+      WRITE_NODE: node1
       PEERS: http://node1:8000,http://node2:8000
     volumes:
       - node3_data:/data
