@@ -137,7 +137,7 @@ def test_single_writer_events_wait_for_missing_sequence(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("NODE_NAME", "node2")
     monkeypatch.setenv("WRITE_NODE", "node1")
-    monkeypatch.delenv("PEERS", raising=False)
+    monkeypatch.setenv("PEERS", "http://peer.invalid")
     first = {"event_id": "one", "writer": "node1", "sequence": 1,
              "table": "posts", "operation": "create", "doc": {"_id": 1, "v": 1}}
     second = {"event_id": "two", "writer": "node1", "sequence": 2,

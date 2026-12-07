@@ -38,32 +38,27 @@ app = FastAPI(title="minidb", lifespan=lifespan)
 
 
 def parse(value: str, value_type: str | None = None):
-    try:
-        if value_type == "string":
-            return value
-        if value_type == "int":
-            return int(value)
-        if value_type == "float":
-            return float(value)
-        if value_type == "bool":
-            if value not in ("true", "false"):
-                raise ValueError(value)
-            return value == "true"
-        if value_type == "json":
+    if value_type == "string":
+        return value
+    if value_type == "json":
+        try:
             return json.loads(value)
-        if value_type is not None:
-            raise HTTPException(400, "type de valeur invalide")
+        except ValueError as error:
+            raise HTTPException(400, "valeur JSON invalide") from error
+    if value_type is not None:
+        raise HTTPException(400, "type de valeur invalide")
+    try:
         return int(value)
     except ValueError:
-        if value_type is not None:
-            raise HTTPException(400, "valeur incompatible avec son type")
         return value
 
 
 def parse_id(value: str, id_type: str | None = None) -> str | int:
-    if id_type not in (None, "string", "int"):
-        raise HTTPException(400, "id_type doit être string ou int")
-    return parse(value, id_type)
+    if id_type == "string":
+        return value
+    if id_type is not None:
+        raise HTTPException(400, "id_type doit être string")
+    return parse(value)
 
 
 def table_path(table: str) -> str:
@@ -73,10 +68,9 @@ def table_path(table: str) -> str:
         raise HTTPException(400, str(error)) from error
 
 
-def check_field(field: str) -> str:
+def check_field(field: str) -> None:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", field):
         raise HTTPException(400, "nom de champ invalide")
-    return field
 
 
 def write_error(error: ValueError) -> HTTPException:
@@ -84,8 +78,7 @@ def write_error(error: ValueError) -> HTTPException:
         return HTTPException(409, str(error))
     if isinstance(error, service.DocumentMissingError):
         return HTTPException(404, str(error))
-    if isinstance(error, (service.ReadOnlyReplicaError,
-                          service.NoReplicaAcknowledgementError)):
+    if isinstance(error, service.WriteUnavailableError):
         return HTTPException(503, str(error))
     return HTTPException(400, str(error))
 
@@ -111,7 +104,6 @@ def replicate(event: dict = Body(...)):
 
 @app.post("/{table}/docs", status_code=201)
 def create(table: str, doc: dict = Body(...)):
-    table_path(table)
     try:
         return {"_id": get_service().create_document(table, doc)}
     except ValueError as error:
@@ -129,7 +121,6 @@ def read(table: str, _id: str, id_type: str | None = None):
 @app.patch("/{table}/docs/{_id}")
 def update(table: str, _id: str, changes: dict = Body(...),
            id_type: str | None = None):
-    table_path(table)
     try:
         get_service().update_document(table, parse_id(_id, id_type), changes)
     except ValueError as error:
@@ -139,7 +130,6 @@ def update(table: str, _id: str, changes: dict = Body(...),
 
 @app.delete("/{table}/docs/{_id}")
 def delete(table: str, _id: str, id_type: str | None = None):
-    table_path(table)
     try:
         get_service().delete_document(table, parse_id(_id, id_type))
     except ValueError as error:

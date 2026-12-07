@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
+import pytest
+
 from minidb import metrics, storage
 from minidb.service import DatabaseService
 
@@ -46,3 +48,10 @@ def test_measurements_are_separate_for_concurrent_requests():
                                   "index_bytes_read": 0}
         assert large.result() == {"lines_read": 5, "bytes_read": 15,
                                   "index_bytes_read": 0}
+
+
+def test_cluster_requires_single_writer_configuration(tmp_path):
+    with pytest.raises(ValueError, match="NODE_NAME et WRITE_NODE"):
+        DatabaseService(str(tmp_path), peers=("http://peer",))
+    standalone = DatabaseService(str(tmp_path), node_name="node2", writer="node1")
+    assert standalone.create_document("posts", {"_id": 1}) == 1

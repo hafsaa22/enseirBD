@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from minidb import api
 from minidb.api import app
 
 
@@ -67,7 +68,8 @@ def test_numeric_string_id_and_typed_find(client):
     assert client.get("/posts/docs/42?id_type=unknown").status_code == 400
 
 
-def test_optional_single_writer_mode(client, monkeypatch):
+def test_single_writer_mode(client, monkeypatch):
+    monkeypatch.setenv("PEERS", "http://peer.invalid")
     monkeypatch.setenv("WRITE_NODE", "node1")
     monkeypatch.setenv("NODE_NAME", "node2")
     assert client.post("/posts/docs", json={"_id": 1}).status_code == 503
@@ -75,6 +77,21 @@ def test_optional_single_writer_mode(client, monkeypatch):
     assert client.delete("/posts/docs/1").status_code == 503
 
     monkeypatch.setenv("NODE_NAME", "node1")
+    monkeypatch.setattr(api.get_service().replica, "broadcast", lambda _event: 1)
     assert client.post("/posts/docs", json={"_id": 1}).status_code == 201
     monkeypatch.setenv("NODE_NAME", "node2")
     assert client.get("/posts/docs/1").status_code == 200
+
+
+def test_json_query_parameter_covers_json_types(client):
+    for document_id, value in [(1, 1.5), (2, True), (3, {"a": 1})]:
+        assert client.post("/posts/docs", json={"_id": document_id, "value": value}).status_code == 201
+    assert client.post("/posts/indexes/value").status_code == 201
+    for raw, expected_id in [("1.5", 1), ("true", 2), ('{"a":1}', 3)]:
+        response = client.get("/posts/find", params={"field": "value", "value": raw,
+                                                      "value_type": "json"})
+        assert [doc["_id"] for doc in response.json()["docs"]] == [expected_id]
+    assert client.get("/posts/find", params={"field": "value", "value": "{",
+                                             "value_type": "json"}).status_code == 400
+    assert client.get("/posts/find", params={"field": "value", "value": "true",
+                                             "value_type": "bool"}).status_code == 400

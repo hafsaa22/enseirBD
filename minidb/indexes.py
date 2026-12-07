@@ -58,13 +58,7 @@ def load_index(table: str, field: str) -> dict[str, list[int]]:
     with open(index_path(table, field), "rb") as source:
         data = source.read()
     metrics.count_index(data)
-    # Compatibilité avec les index créés avant la normalisation des objets.
-    normalized: dict[str, list[int]] = {}
-    for raw_key, positions in json.loads(data).items():
-        normalized.setdefault(key(json.loads(raw_key)), []).extend(positions)
-    for positions in normalized.values():
-        positions.sort()
-    return normalized
+    return json.loads(data)
 
 
 def save_index(table: str, field: str, offsets: dict[str, list[int]]) -> None:

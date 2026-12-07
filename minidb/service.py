@@ -17,17 +17,15 @@ class DocumentMissingError(ValueError):
     pass
 
 
-class ReadOnlyReplicaError(ValueError):
-    pass
-
-
-class NoReplicaAcknowledgementError(ValueError):
+class WriteUnavailableError(ValueError):
     pass
 
 
 class DatabaseService:
     def __init__(self, data_dir: str, peers: tuple[str, ...] = (),
                  node_name: str | None = None, writer: str | None = None):
+        if peers and (not node_name or not writer):
+            raise ValueError("NODE_NAME et WRITE_NODE sont requis en cluster")
         self.data_dir = data_dir
         self.node_name = node_name
         self.writer = writer
@@ -40,8 +38,8 @@ class DatabaseService:
         return os.path.join(self.data_dir, f"{table}.jsonl")
 
     def require_writer(self) -> None:
-        if self.writer and self.node_name != self.writer:
-            raise ReadOnlyReplicaError(f"écritures réservées à {self.writer}")
+        if self.replica.peers and self.node_name != self.writer:
+            raise WriteUnavailableError(f"écritures réservées à {self.writer}")
 
     def start(self) -> None:
         """Répare les index avant de rejouer les événements non confirmés."""
@@ -79,7 +77,7 @@ class DatabaseService:
             raise ValueError("opération inconnue")
 
     def _check_order(self, event: dict[str, Any]) -> None:
-        if not self.writer:
+        if not self.replica.peers:
             return
         sequence = event.get("sequence")
         if (event.get("writer") != self.writer or isinstance(sequence, bool)
@@ -95,6 +93,7 @@ class DatabaseService:
                 return
             self._check_order(event)
             if event_id not in self.replica.seen:
+                # Refuser une opération invalide avant son inscription durable.
                 path = self.table_path(event["table"])
                 operation = event["operation"]
                 if operation == "create":
@@ -114,20 +113,20 @@ class DatabaseService:
 
     def _write(self, event: dict[str, Any]) -> None:
         """Appelé sous le verrou ; un 503 peut suivre une écriture locale durable."""
-        if self.writer:
+        if self.replica.peers:
             event["writer"] = self.writer
             event["sequence"] = self.replica.next_sequence
         self.replica.record(event)
         self._apply(event)
         self.replica.mark_applied(event["event_id"], event.get("sequence"))
         if self.replica.peers and self.replica.broadcast(event) == 0:
-            raise NoReplicaAcknowledgementError(
+            raise WriteUnavailableError(
                 "écriture locale enregistrée, aucun autre réplica n'a confirmé"
             )
 
     def create_document(self, table: str, doc: dict[str, Any]) -> str | int:
-        self.require_writer()
         path = self.table_path(table)
+        self.require_writer()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with self.write_lock:
             doc = dict(doc)
@@ -141,8 +140,8 @@ class DatabaseService:
 
     def update_document(self, table: str, document_id: str | int,
                         changes: dict[str, Any]) -> None:
-        self.require_writer()
         path = self.table_path(table)
+        self.require_writer()
         with self.write_lock:
             if storage.read(path, document_id) is None:
                 raise DocumentMissingError("document introuvable")
@@ -150,8 +149,8 @@ class DatabaseService:
                          "operation": "update", "_id": document_id, "changes": changes})
 
     def delete_document(self, table: str, document_id: str | int) -> None:
-        self.require_writer()
         path = self.table_path(table)
+        self.require_writer()
         with self.write_lock:
             if storage.read(path, document_id) is None:
                 raise DocumentMissingError("document introuvable")

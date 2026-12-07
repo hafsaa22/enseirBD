@@ -1,10 +1,11 @@
-# minidb — TP DataOps
+# enseirBD — TP DataOps
 
 Projet de Hafsa Hounaoui et Sohayb El Yaktini.
 
 Base NoSQL orientée document réalisée avec des fichiers JSON Lines et la
 bibliothèque standard Python pour le stockage, les index, le partitionnement et
-le journal. FastAPI et httpx servent uniquement aux échanges HTTP. Le projet
+le journal. Le paquet Python garde le nom interne `minidb`. FastAPI et httpx
+servent uniquement aux échanges HTTP. Le projet
 utilise les données Stack Exchange du TP pour mesurer les lectures.
 
 ## Fonctionnalités et architecture
@@ -73,8 +74,9 @@ curl -X DELETE http://localhost:8000/posts/docs/42
 
 `/docs/42` désigne l'entier `42` ; pour la chaîne `"42"`, ajouter
 `?id_type=string` aux routes GET, PATCH et DELETE. `/find` accepte
-`value_type=string|int|float|bool|json` pour préciser la valeur recherchée.
-Sans indication, une valeur numérique est traitée comme un entier. Les
+`value_type=string` pour une chaîne littérale ou `value_type=json` pour un
+nombre, un booléen, `null`, une liste ou un objet JSON. Sans indication, une
+valeur numérique est traitée comme un entier. Les
 recherches indexées et non indexées appliquent la même égalité JSON stricte.
 
 ## Docker Compose
@@ -89,6 +91,8 @@ docker compose start node3
 Les API sont sur les ports 8001, 8002 et 8003. Chaque instance a son propre
 volume. `node1` est l'unique écrivain client ; les deux autres servent les
 lectures et la réplication. Une écriture client sur un secondaire renvoie `503`.
+En cluster, `NODE_NAME` et `WRITE_NODE` sont obligatoires ; sans `PEERS`,
+l'instance fonctionne seule et accepte les écritures.
 La démonstration complète est dans [DEMO.md](DEMO.md).
 
 ## Kubernetes
@@ -124,9 +128,14 @@ autre réplica l'a confirmée. Un `503` peut suivre une écriture déjà durable
 localement : relire avant de retenter. Les lectures des secondaires peuvent
 être temporairement en retard.
 
+Les index sont entièrement reconstructibles depuis les fichiers JSONL. Au
+démarrage de l'API, les index existants sont reconstruits avant le rejeu du
+journal. Pour utiliser directement le moteur sur une ancienne table, appeler
+`storage.rebuild_indexes(table)` une fois si ses index proviennent d'une
+ancienne version.
+
 Il n'y a pas de bascule automatique de l'écrivain, de transaction distribuée
-ni de sharding. Sans `WRITE_NODE`, le mode multi-écrivain historique reste
-possible, mais les conflits simultanés ne sont pas résolus. Les imports directs
+ni de sharding. Les imports directs
 ne sont pas répliqués ; les routes internes supposent un réseau de confiance.
 Les opérations d'import et de repartitionnement sont à effectuer hors des
 écritures API. Un seul worker Uvicorn doit accéder à chaque volume.

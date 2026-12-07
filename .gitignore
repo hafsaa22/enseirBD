@@ -1,7 +1,6 @@
 data/
 __pycache__/
 .pytest_cache/
-data.zip
 2026-11-24_tp_projet.pdf
 __MACOSX/
 .DS_Store

@@ -1,16 +1,16 @@
-# Soutenance : démonstration de 10 à 15 minutes
+# enseirBD — soutenance de 10 à 15 minutes
 
 Préparer avant la séance : dépendances Python installées, données
 `data/posts.jsonl` présentes, Docker disponible. Garder deux terminaux.
 
 | Temps | Démonstration | Message à expliquer |
 | --- | --- | --- |
-| 0–2 min | Montrer `minidb/` et le format JSONL | Toute la logique de base est écrite avec des fichiers. |
+| 0–2 min | Montrer `minidb/` et le format JSONL | `enseirBD` est le projet ; `minidb` est son paquet Python. Toute la logique de base utilise des fichiers. |
 | 2–4 min | `python -m pytest -q` | CRUD, index, partitionnement, reprise et réplication sont testés. |
 | 4–6 min | `python -m benchmarks.compare --table data/posts.jsonl` | `_id` bénéficie de l'index ou du routage ; un autre champ balaie les partitions. |
 | 6–10 min | Séquence Compose ci-dessous | Trois volumes, un écrivain, réplication et rattrapage. |
 | 10–12 min | `kubectl get pods,pvc -n minidb -o wide` | Montrer les PVC et les nœuds ; ne pas promettre un nœud par pod. |
-| 12–15 min | Questions | Expliquer `503` ambigu, retard possible des secondaires et absence de bascule automatique. |
+| 12–15 min | Questions | Expliquer l'écrivain unique, le `503` ambigu, le retard possible des secondaires et l'absence de bascule automatique. |
 
 Séquence Compose, sur des volumes de démonstration ne contenant pas les données
 Stack Exchange. Utiliser un projet dédié pour ne pas toucher à un autre cluster

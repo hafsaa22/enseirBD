@@ -2,6 +2,7 @@ import pytest
 
 from minidb import storage
 from minidb import metrics
+from minidb.service import DatabaseService
 
 
 @pytest.fixture
@@ -83,10 +84,15 @@ def test_index_and_scan_agree_on_json_types_and_object_order(tmp_path):
         assert indexed == scanned
 
 
-def test_legacy_index_object_keys_are_normalized(tmp_path):
+def test_old_index_is_rebuilt_without_modifying_documents(tmp_path):
     table = str(tmp_path / "values.jsonl")
     storage.create(table, {"_id": 1, "value": {"b": 2, "a": 1}})
     storage.create_index(table, "value")
     index_path = tmp_path / "values.jsonl.value.idx"
     index_path.write_text('{"{\\"b\\": 2, \\"a\\": 1}": [0]}')
+    original = (tmp_path / "values.jsonl").read_bytes()
+
+    DatabaseService(str(tmp_path)).start()
+
+    assert (tmp_path / "values.jsonl").read_bytes() == original
     assert storage.find(table, "value", {"a": 1, "b": 2})[0]["_id"] == 1
